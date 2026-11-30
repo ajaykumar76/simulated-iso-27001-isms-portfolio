@@ -57,6 +57,8 @@ def ids(rows: list[dict[str, str]], key: str, label: str) -> set[str]:
 
 
 def main() -> int:
+    global ERROR_COUNT
+    ERROR_COUNT = 0
     errors = 0
     assets = read_csv("03-Asset-Inventory/Asset_Inventory.csv")
     master = read_csv("04-Risk-Assessment/Risk_Register.csv")
