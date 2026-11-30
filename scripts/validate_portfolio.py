@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+ERROR_COUNT = 0
+
 BANDS = [
     (1, 4, "Low"),
     (5, 9, "Medium"),
@@ -39,12 +41,19 @@ def band(score: int) -> str:
 
 
 def ids(rows: list[dict[str, str]], key: str, label: str) -> set[str]:
+    """Return unique identifiers and fail on blank or duplicate values."""
+    global ERROR_COUNT
     values = [row.get(key, "").strip() for row in rows]
-    values = [value for value in values if value]
-    duplicates = sorted({value for value in values if values.count(value) > 1})
+    blank_count = sum(not value for value in values)
+    if blank_count:
+        print(f"ERROR: {blank_count} blank {label} value(s) in column {key!r}")
+        ERROR_COUNT += blank_count
+    populated = [value for value in values if value]
+    duplicates = sorted({value for value in populated if populated.count(value) > 1})
     if duplicates:
         print(f"ERROR: duplicate {label}: {', '.join(duplicates)}")
-    return set(values)
+        ERROR_COUNT += len(duplicates)
+    return set(populated)
 
 
 def main() -> int:
@@ -66,8 +75,24 @@ def main() -> int:
     ids(master_evidence, "Evidence_ID", "master evidence IDs")
     ids(crosswalk, "Assessment_Register_ID", "crosswalk assessment IDs")
 
-    if not master or not assessment or not treatment or not soa or not evidence or not master_evidence or not crosswalk:
-        errors += 1
+    required_datasets = {
+        "assets": assets,
+        "master risk register": master,
+        "assessment risk register": assessment,
+        "treatment plan": treatment,
+        "SoA": soa,
+        "GRC evidence tracker": evidence,
+        "master evidence tracker": master_evidence,
+        "risk crosswalk": crosswalk,
+    }
+    for label, rows in required_datasets.items():
+        if not rows:
+            print(f"ERROR: required dataset is empty or unavailable: {label}")
+            errors += 1
+
+    # Include identifier failures in the exit code. Previously duplicates
+    # were printed but did not make validation fail.
+    errors += ERROR_COUNT
 
     for row in master:
         risk_id = row.get("Risk_ID", "").strip()
